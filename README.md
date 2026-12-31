@@ -1,4 +1,4 @@
-# TinyASR for Home Assistant
+# TinyASR Context for Home Assistant
 
 <img src="tinyasr/logo.png" alt="" width="96" align="right">
 
@@ -11,21 +11,25 @@ This app wraps [TinyASR](https://github.com/dkaraush/tinyasr), a small speech re
 - **Small:** about 35 MB to download and 50 MB of memory or more per model.
 - **Readable output:** punctuation and capital letters included.
 
+## Optional context hints
+
+This fork of [al-faheem/ha-tinyasr](https://github.com/al-faheem/ha-tinyasr) adds short phrases and an adjustable score to the file decoder. It installs alongside the original app. Hints are off until you provide phrases. See the [configuration example](tinyasr/DOCS.md#try-context-hints). The original speed and accuracy measurements below are from upstream.
+
 ## Requirements
 
 - A Home Assistant installation with apps (called add-ons in older versions), such as Home Assistant OS.
 - A 64-bit Intel or AMD processor (`amd64`), or a 64-bit ARM processor (`aarch64`) such as the one in a Raspberry Pi 4 or 5. 32-bit systems are not supported.
 
-**ARM support is experimental.** It gives correct results under emulation, but has not been tried on a real device, so its speed is unknown. If you run it on one, please [open an issue](https://github.com/al-faheem/ha-tinyasr/issues) and say how it went.
+**ARM support is experimental.** It gives correct results under emulation, but has not been tried on a real device, so its speed is unknown. If you run it on one, please [open an issue](https://github.com/asdf-qwert/ha-tinyasr/issues) and say how it went.
 
 ## Install
 
-[![Add this repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fal-faheem%2Fha-tinyasr)
+[![Add this repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fasdf-qwert%2Fha-tinyasr)
 
-1. Use the button above, or add `https://github.com/al-faheem/ha-tinyasr` under **Settings → Apps → Install app → ⋮ → Repositories**.
-2. Install **TinyASR** and start it. Your machine compiles the library during installation, so this can take several minutes, and probably longer on ARM boards.
+1. Use the button above, or add `https://github.com/asdf-qwert/ha-tinyasr` under **Settings → Apps → Install app → ⋮ → Repositories**.
+2. Install **TinyASR Context** and start it. Your machine compiles the library during installation, so this can take several minutes, and probably longer on ARM boards.
 3. Open **Settings → Devices & services**. TinyASR appears there as discovered; select **Add**.
-4. Open **Settings → Voice assistants**, choose an assistant, and set **Speech-to-text** to **tinyasr**.
+4. Open **Settings → Voice assistants**, choose an assistant, and set **Speech-to-text** to **TinyASR Context**.
 
 Options, the full language list and troubleshooting are in the [documentation](tinyasr/DOCS.md).
 

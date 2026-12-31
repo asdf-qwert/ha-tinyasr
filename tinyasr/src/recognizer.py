@@ -25,6 +25,7 @@ for _name, _result, _args in (
     ("tinyasr_load_file", _ptr, [_str, _str, _str, _size]),
     ("tinyasr_set_threads", None, [_ptr, C.c_uint32]),
     ("tinyasr_file_new", _ptr, [_ptr, _str, C.c_uint32, _str, _size]),
+    ("tinyasr_file_set_context", None, [_ptr, _str, _str, _str, C.c_float]),
     ("tinyasr_file_push", None, [_ptr, _floats, _size]),
     ("tinyasr_file_finish", None, [_ptr]),
     ("tinyasr_file_next", _str, [_ptr]),
@@ -63,9 +64,26 @@ def fetch(pack: str) -> str:
     return path
 
 
+def context_title(phrases: list[str]) -> bytes:
+    """Keep adjacent entries separate when the engine extracts word pairs."""
+    if not isinstance(phrases, list) or not all(isinstance(p, str) for p in phrases):
+        raise ValueError("context_phrases must be a list of strings")
+    words = [" ".join(p.split()).rstrip(".!?…").strip() for p in phrases]
+    unique = list(dict.fromkeys(p for p in words if p))
+    title = "".join(p + ". " for p in unique).rstrip().encode("utf-8")
+    if len(unique) > 32 or len(title) > 2048 or b"\0" in title:
+        raise ValueError("Use up to 32 short context phrases (2048 bytes total, no NUL)")
+    return title
+
+
 class Recognizer:
-    def __init__(self, threads: int, beam: int) -> None:
+    def __init__(self, threads: int, beam: int, phrases: list[str] | None = None,
+                 score: float = 1.3) -> None:
         self.threads, self.beam = threads, beam
+        if not 0 <= score <= 3:
+            raise ValueError("context_score must be between 0 and 3")
+        self.context = context_title(phrases if phrases is not None else [])
+        self.score = score
         self.lock = threading.Lock()  # one recognition at a time: the CPU is shared with Home Assistant
         self.models = {}
         self.loading = {pack: threading.Lock() for pack in PACKS}
@@ -99,6 +117,9 @@ class Recognizer:
             if not job:
                 raise RuntimeError(err.value.decode())
             try:
+                # The C API interprets zero as the default bonus. Skip it to disable.
+                if self.context and self.score > 0 and self.beam > 1:
+                    _lib.tinyasr_file_set_context(job, self.context, None, None, self.score)
                 for i in range(0, len(audio), 10 * RATE):
                     part = audio[i:i + 10 * RATE]
                     _lib.tinyasr_file_push(job, part.ctypes.data_as(_floats), len(part))

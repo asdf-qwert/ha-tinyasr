@@ -1,0 +1,19 @@
+configuration:
+  preload:
+    name: Přednačtené jazyky
+    description: Vybrané modely se načtou po spuštění aplikace. Pro češtinu vyber cs.
+  threads:
+    name: Počet vláken
+    description: Počet vláken procesoru při rozpoznávání řeči.
+  beam:
+    name: Šířka hledání
+    description: Hodnota 1 je nejrychlejší. Pro kontextovou nápovědu nastav alespoň 2.
+  log_text:
+    name: Zapisovat přepis do protokolu
+    description: Zapni jen při ladění. Protokol pak obsahuje rozpoznané věty.
+  context_phrases:
+    name: Kontextová nápověda
+    description: Zadej krátké fráze po jedné, například otevři lamely. Nejvýše 32 položek a celkem 2048 bajtů v UTF-8 včetně oddělovačů. Prázdný seznam nápovědu vypne. Po změně restartuj aplikaci.
+  context_score:
+    name: Síla nápovědy
+    description: Nula nápovědu vypne. Začni hodnotou 1,3. Příliš vysoká hodnota může do přepisu vnášet nechtěná slova.

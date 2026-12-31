@@ -1,10 +1,12 @@
 """Wyoming speech-to-text server for TinyASR (CPU)."""
 import argparse
 import asyncio
+import json
 import logging
 import os
 import time
 from functools import partial
+from pathlib import Path
 
 from wyoming.asr import Transcribe, Transcript
 from wyoming.audio import AudioChunk, AudioChunkConverter, AudioStart, AudioStop
@@ -17,12 +19,12 @@ from packs import LANGUAGES
 from recognizer import RATE, Recognizer, resolve
 
 log = logging.getLogger("tinyasr")
-VERSION = "0.4.1"
+VERSION = "0.4.2"
 MAX_BYTES = 5 * 60 * RATE * 2  # ignore anything after 5 minutes
 ATTRIBUTION = Attribution(name="TelegramMessenger/TinyASR (GPL-3.0)", url="https://huggingface.co/TelegramMessenger/TinyASR")
 LOG_TEXT = os.environ.get("LOG_TEXT") == "true"
 INFO = Info(asr=[AsrProgram(
-    name="tinyasr", description="TinyASR on the CPU", attribution=ATTRIBUTION, installed=True, version=VERSION,
+    name="TinyASR Context", description="TinyASR with optional hints", attribution=ATTRIBUTION, installed=True, version=VERSION,
     models=[AsrModel(name="tinyasr", description="TinyASR INT4", attribution=ATTRIBUTION, installed=True,
                      version=VERSION, languages=sorted(LANGUAGES))])])
 
@@ -94,12 +96,31 @@ def preload(recognizer: Recognizer, tags: list[str]) -> None:
     log.info("preload finished: %s", ", ".join(tags) or "nothing to preload")
 
 
+def make_recognizer(path: Path = Path("/data/options.json")) -> Recognizer:
+    # Read UTF-8 lists directly. Never print hints or pass them on a command line.
+    options = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    threads = int(os.environ.get("THREADS", "3"))
+    beam = int(os.environ.get("BEAM", "4"))
+    try:
+        recognizer = Recognizer(threads, beam, options.get("context_phrases"),
+                                float(options.get("context_score", 1.3)))
+    except (ValueError, TypeError):
+        log.warning("Invalid context options. Continuing without hints. Check the phrase and score limits.")
+        return Recognizer(threads, beam)
+    if recognizer.context and recognizer.score > 0:
+        if beam > 1:
+            log.info("Context hints enabled (score %g, beam %d)", recognizer.score, beam)
+        else:
+            log.warning("Context hints require beam >= 2. Continuing without hints.")
+    return recognizer
+
+
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--uri", default="tcp://0.0.0.0:10320")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    recognizer = Recognizer(int(os.environ.get("THREADS", "3")), int(os.environ.get("BEAM", "4")))
+    recognizer = make_recognizer()
     log.info("%d language tags, listening on %s", len(LANGUAGES), args.uri)
     tags = [t for t in os.environ.get("PRELOAD", "").split() if t != "null"]  # "null": empty list
     asyncio.get_running_loop().run_in_executor(None, preload, recognizer, tags)

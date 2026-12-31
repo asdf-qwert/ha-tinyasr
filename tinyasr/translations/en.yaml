@@ -11,3 +11,9 @@ configuration:
   log_text:
     name: Log recognized text
     description: Write what was said to the app log. Useful while testing.
+  context_phrases:
+    name: Context phrases
+    description: Optional short hints, one per item. Leave empty to disable. Up to 32 entries and 2048 UTF-8 bytes combined with separators. Restart the app after changes.
+  context_score:
+    name: Context strength
+    description: "0 disables hints. Try 1.3 with beam width 2 or higher. Higher values can introduce unwanted words."

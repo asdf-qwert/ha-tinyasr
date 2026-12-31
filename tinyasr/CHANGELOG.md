@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2 (TinyASR Context fork)
+
+- Added optional context phrases and adjustable strength for file decoding with beam ≥ 2.
+- Added Czech settings labels and a distinct discovery name for testing alongside upstream.
+
 ## 0.4.1
 
 - When a client does not say which language it wants, the preloaded language is used if there is exactly one. Before, it was always Arabic. With the default options this means English instead of Arabic. Thanks to @asdf-qwert (#2).

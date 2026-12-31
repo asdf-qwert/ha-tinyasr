@@ -1,10 +1,10 @@
-# TinyASR
+# TinyASR Context
 
 ## Setup
 
 1. Start the app.
-2. Open **Settings → Devices & services** and add the discovered **TinyASR** device.
-3. Open **Settings → Voice assistants**, choose an assistant and set **Speech-to-text** to **tinyasr**.
+2. Open **Settings → Devices & services** and add the discovered **TinyASR Context** device.
+3. Open **Settings → Voice assistants**, choose an assistant and set **Speech-to-text** to **TinyASR Context**.
 
 If nothing is discovered, add the **Wyoming Protocol** integration by hand. The host is the **Hostname** shown on the app's information page and the port is `10320`.
 
@@ -18,6 +18,27 @@ Restart the app after changing an option.
 | `threads` | `3` | CPU threads used while recognizing (1–4). |
 | `beam` | `4` | How many alternatives are compared (1–8). `1` is fastest; higher can be slightly more accurate. |
 | `log_text` | `false` | Write the recognized text to the app log. Turn this on only while testing, because the log then contains what was said. |
+| `context_phrases` | `[]` | Optional short phrases shared by all clients and languages. Empty disables context. |
+| `context_score` | `1.3` | Strength from 0 to 3. Zero disables context. Requires beam ≥ 2. |
+
+### Try context hints
+
+For Czech, try these options and restart the app. Each phrase is a hint to the decoder. Assist still needs to understand the resulting text.
+
+```yaml
+preload: [cs]
+threads: 2
+beam: 5
+log_text: false
+context_phrases:
+  - otevři lamely
+  - zavři lamely
+context_score: 1.3
+```
+
+Use up to 32 short entries and 2048 UTF-8 bytes including separators. The app combines the entries into a title for TinyASR's file context API. The decoder may filter common words. Excessive bias can change unrelated commands. Compare a few ordinary requests with and without hints. Set the score to 0 and restart to disable hints while retaining the list. Invalid lists fall back to ordinary recognition with a warning.
+
+Phrases are stored in the app configuration and can appear in backups. Avoid sensitive data. The app logs the active score and beam without listing phrases. Keep `log_text` off to avoid logging transcripts.
 
 Languages that are not preloaded still work. The first time one is used, its model (about 35 MB) is downloaded, which takes a second or two on a fast connection.
 
