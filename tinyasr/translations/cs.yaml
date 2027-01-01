@@ -8,6 +8,12 @@ configuration:
   beam:
     name: Šířka hledání
     description: Hodnota 1 je nejrychlejší. Pro kontextovou nápovědu nastav alespoň 2.
+  corrections:
+    name: Opravy přepisu
+    description: "Do heard zadejte chybnou frázi a do meant správné znění. Přednost má nejdelší shoda celých slov."
+  keep_recordings:
+    name: Uchovat poslední nahrávky
+    description: "Správci mohou přehrát až 20 povelů všech uživatelů do délky 30 sekund. Záznamy se po vypnutí nebo restartu smažou z paměti."
   log_text:
     name: Zapisovat přepis do protokolu
     description: Zapni jen při ladění. Protokol pak obsahuje rozpoznané věty.

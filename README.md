@@ -11,11 +11,15 @@ This app wraps [TinyASR](https://github.com/dkaraush/tinyasr), a small speech re
 - **Small:** about 35 MB to download and 50 MB of memory or more per model.
 - **Readable output:** punctuation and capital letters included.
 
+## Accuracy testing in 0.7.0
+
+Open **Web UI** from the app in Home Assistant. The administrator page is available in English and Czech. Compare recognition settings on the same recordings and apply one result without a restart. Optional phrase corrections run before a transcript reaches Assist. Read [privacy and testing](tinyasr/DOCS.md#accuracy-test) before enabling recording. Recording is off by default.
+
 ## Automatic context hints
 
 This fork of [al-faheem/ha-tinyasr](https://github.com/al-faheem/ha-tinyasr) prioritizes manual phrases and automatically refreshes names and aliases for areas, floors and Assist entities. It installs alongside the original app. See the [configuration and permissions](tinyasr/DOCS.md#automatic-context) before installing.
 
-**Permission change in 0.5.0** — the app requests [Home Assistant API access](https://developers.home-assistant.io/docs/apps/communication/) through Supervisor. This grants admin-level access. The vocabulary reader uses only metadata queries and a fixed template for friendly names. It does not change exposure or execute commands. Disabling automatic context stops the queries but does not revoke the app permission.
+**Permission change in 0.5.0** — the app requests [Home Assistant API access](https://developers.home-assistant.io/docs/apps/communication/) through Supervisor. This grants admin-level access. The vocabulary reader requests metadata, friendly names through a fixed template and optionally registered sentences. It does not change exposure or execute commands. Disabling automatic context stops the queries but does not revoke the app permission.
 
 Optionally include [voice commands from automations](tinyasr/DOCS.md#sentence-hints) in the vocabulary. This reads registered trigger sentences using the existing permission. It is off by default.
 

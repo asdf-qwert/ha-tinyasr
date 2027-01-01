@@ -89,7 +89,7 @@ class Recognizer:
         if limit not in LIMITS:
             raise ValueError("Invalid context limit")
         self.limit = limit
-        self.automatic: dict[str, bytes] = {}
+        self.automatic: dict[str | tuple[str, int], bytes] = {}
         self.last_usage = None
         self.lock = threading.Lock()  # one recognition at a time: the CPU is shared with Home Assistant
         self.models = {}
@@ -111,8 +111,12 @@ class Recognizer:
                 log.info("loaded %s in %.2f s", pack, time.perf_counter() - start)
             return self.models[pack]
 
-    def transcribe(self, pcm: bytes, pack: str, code: str) -> str:
-        """pcm: 16 kHz mono 16-bit little-endian."""
+    def transcribe(self, pcm: bytes, pack: str, code: str, beam: int | None = None,
+                   score: float | None = None, limit: int | None = None) -> str:
+        """16 kHz mono PCM. Test overrides never change the live settings."""
+        beam = self.beam if beam is None else beam
+        score = self.score if score is None else score
+        limit = self.limit if limit is None else limit
         audio = np.frombuffer(pcm[:len(pcm) // 2 * 2], "<i2").astype(np.float32) / 32768
         if not len(audio):
             return ""
@@ -120,21 +124,22 @@ class Recognizer:
         words = []
         with self.lock:
             err = C.create_string_buffer(512)
-            job = _lib.tinyasr_file_new(model, code.encode(), self.beam, err, len(err))
+            job = _lib.tinyasr_file_new(model, code.encode(), beam, err, len(err))
             if not job:
                 raise RuntimeError(err.value.decode())
             try:
                 # The C API interprets zero as the default bonus. Skip it to disable.
-                if self.score > 0 and self.beam > 1:
+                if score > 0 and beam > 1:
                     snapshot = self.automatic
-                    names = snapshot.get(code, snapshot.get("", b""))
+                    key = "cs" if code == "cs" else ""
+                    names = snapshot.get((key, limit), snapshot.get(key, b""))
                     if names:
-                        used = _lib.tinyasr_file_ha_context(job, self.context, names, self.score, self.limit)
-                        if self.last_usage != (code, used):
-                            log.info("Context graph for %s uses %d/%d phrases", code, used, self.limit)
-                            self.last_usage = (code, used)
+                        used = _lib.tinyasr_file_ha_context(job, self.context, names, score, limit)
+                        if self.last_usage != (code, used, limit):
+                            log.info("Context graph for %s uses %d/%d phrases", code, used, limit)
+                            self.last_usage = (code, used, limit)
                     elif self.context:
-                        _lib.tinyasr_file_set_context(job, self.context, None, None, self.score)
+                        _lib.tinyasr_file_set_context(job, self.context, None, None, score)
                 for i in range(0, len(audio), 10 * RATE):
                     part = audio[i:i + 10 * RATE]
                     _lib.tinyasr_file_push(job, part.ctypes.data_as(_floats), len(part))

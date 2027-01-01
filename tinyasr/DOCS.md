@@ -17,6 +17,8 @@ Restart the app after changing an option.
 | `preload` | `en` | Languages downloaded and loaded when the app starts, so the first command is fast. |
 | `threads` | `3` | CPU threads used while recognizing (1–4). |
 | `beam` | `4` | How many alternatives are compared (1–8). `1` is fastest; higher can be slightly more accurate. |
+| `corrections` | none | Phrases that are often misheard, and what to use instead. See [Corrections](#corrections). |
+| `keep_recordings` | `false` | Keep the last 20 voice commands in memory for the [accuracy test](#accuracy-test). |
 | `log_text` | `false` | Write the recognized text to the app log. Turn this on only while testing, because the log then contains what was said. |
 | `context_phrases` | `[]` | Short manual hints shared by all clients and languages. Empty disables manual hints only. |
 | `context_score` | `1.3` | Strength from 0 to 3. Zero disables context. Requires beam ≥ 2. |
@@ -31,7 +33,7 @@ Restart the app after changing an option.
 
 ### Automatic context
 
-Version 0.5.0 uses the Supervisor token for local [Home Assistant API access](https://developers.home-assistant.io/docs/apps/communication/). This grants admin-level permissions. The app reads registry metadata, Assist exposure and friendly names. It never uses the API to change settings or control devices. Turning off automatic context stops these queries but does not revoke the permission. Keep the Wyoming port internal.
+The app uses Supervisor for local [Home Assistant API access](https://developers.home-assistant.io/docs/apps/communication/). This grants admin-level permissions. The app reads registry metadata, Assist exposure and friendly names. It does not change HA entities or control devices. The administrator page can save this app’s own options through Supervisor. Turning off automatic context stops these queries but does not revoke the permission. Keep the Wyoming port internal.
 
 No separate password, cloud account or automation is required. After model download, vocabulary refresh and recognition work over the local system. Names stay in process memory. The app logs counts without printing the list. Transcripts can include names, so keep transcript logging disabled.
 
@@ -46,6 +48,23 @@ With this option on, the app requests [registered trigger sentences](https://git
 For example, `(start|activate) [the] movie mode` can suggest “start movie mode” and “start the movie mode”. The sampler takes the first alternative and keeps or drops optional words as a group. It also considers the second word in a leading group if it appears in that position in multiple distinct groups. It can keep a short prefix before a slot, without guessing values. It skips complex patterns such as permutations. Standalone misspellings can still be selected. The sampler reads up to 2,048 templates of up to 1,024 characters each and offers up to one quarter of the phrase limit. Manual hints still take priority. Languages share these suggestions. Test recognition with your own microphone, including unrelated commands.
 
 ### Evaluation
+
+For 0.7.0 we replayed 256 synthetic Czech clips with two threads and beam 5. This extends the earlier set below by 48 samples, including negative controls. The results are normalized exact transcripts before any corrections, using the same scoring convention as below. The vocabulary and test cases were tuned together, so these numbers are exploratory. They are not a prediction for another home or microphone.
+
+| Decoder | Sentence hints | Strength | Limit | Exact | Word edits |
+|---|---|---:|---:|---:|---:|
+| 39021c5 | off | 1.3 | 64 | 216 | 58 |
+| 39021c5 | on | 1.3 | 64 | 221 | 53 |
+| 82df8aa | on | 1.3 | 64 | 221 | 53 |
+| 39021c5 | on | 1.6 | 64 | 228 | 44 |
+| 82df8aa | on | 1.6 | 64 | 228 | 44 |
+| 82df8aa | on | 1.6 | 128 | 225 | 47 |
+| 82df8aa | on | 1.8 | 64 | 224 | 49 |
+| 82df8aa | on | 2.0 | 64 | 223 | 49 |
+
+The updated decoder tied the old one at the same settings. The improvement in these examples comes from the vocabulary and strength. Check ordinary commands and unrelated speech before adopting a higher strength.
+
+#### Earlier limit comparison
 
 One exploratory Czech test used 144 synthetic home commands, 40 additional synthetic examples focused on names and devices, and 24 control recordings. Beam 5, two threads, score 1.3, same manual hints and input files. Scoring ignores case and punctuation and equates numeric and spoken Czech forms of 0, 50 and 100 percent.
 
@@ -83,6 +102,41 @@ Languages that are not preloaded still work. The first time one is used, its mod
 If a client does not say which language it wants, the preloaded language is used when there is exactly one, and Arabic otherwise. Home Assistant normally sends the language set in the assistant.
 
 Loaded models stay in memory until the app restarts, using about 50 MB or more each. Downloaded models are stored in the app's data folder and left out of backups.
+
+## Corrections
+
+If the same command keeps being misheard, add the wrong text and the right one:
+
+```yaml
+corrections:
+  - heard: turn on the lamb
+    meant: turn on the lamp
+```
+
+You can also add corrections on the [accuracy test](#accuracy-test) page, which shows what was heard.
+
+- Use the whole phrase rather than one word where you can. A correction applies everywhere, so changing `lamb` alone would also change a request for a lamb recipe.
+- Only whole words are replaced: `lamp` does not change `lamps`. In languages written without spaces, such as Chinese, Japanese and Thai, the text is replaced wherever it appears.
+- Capital letters and punctuation in `heard` are ignored.
+- If several corrections fit, the longest is used.
+
+## Accuracy test
+
+Select **Open Web UI** on the app's page. Only administrators can open it.
+
+1. Turn on **Keep recent recordings** and speak your usual commands to your voice assistants.
+2. For each recording, select **It's right**, or type what you said.
+3. If a command was misheard, select **Add correction**. It works immediately.
+4. Choose **Beam width**, **Context strength** or **Phrase limit**. Select **Compare** to vary only that setting. Each test includes a warm-up. It uses the raw transcript before corrections, without sending it to Assist or executing commands.
+5. The results show exact matches, word edits relative to the reference word count, median latency and the slowest run. Word scoring ignores case and punctuation. Fewer edits win, then more exact matches. Choose **Use** to save the settings in Supervisor and apply them to subsequent requests. Tests do not change the live settings by themselves.
+
+The language menu switches between English and Čeština. Use a beam of at least 2 for context. Strength 0 bypasses hints. To compare phrase limits, enable automatic context with a nonzero strength. A larger limit may not change results if too few phrases can be encoded.
+
+Corrections are persistent, apply to all clients and can appear in backups. Do not put secrets in them. Automatic hints, reference text and recordings are kept in process memory. Switching off recordings also clears reference text. The optional transcript log is independent.
+
+The app keeps the last 20 commands of up to 30 seconds each, from everyone who uses your voice assistants. They stay in memory and are erased when you turn this off or the app restarts. Administrators can listen to them until then, so turn it off when you are done.
+
+Timings cover recognition only. Live requests can delay individual runs. A few recordings are enough to find misheard commands, but not to prove that one beam width is better than another.
 
 ## Languages
 

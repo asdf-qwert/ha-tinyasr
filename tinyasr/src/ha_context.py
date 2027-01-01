@@ -7,7 +7,7 @@ import time
 
 from websockets.sync.client import connect, unix_connect
 
-from vocabulary import DOMAINS, eligible, ranked
+from vocabulary import DOMAINS, LIMITS, eligible, ranked
 
 log = logging.getLogger("tinyasr")
 URI = "ws://supervisor/core/websocket"
@@ -104,7 +104,15 @@ def read_names(opts):
 
 
 def build_lists(data, opts):
-    return {code: "\n".join(ranked(data, opts, code)).encode("utf-8") for code in ("", "cs")}
+    # Rebuild on the refresh thread. A comparison can switch limits without
+    # a synchronous HA query or using the wrong sentence budget.
+    lists = {}
+    for code in ("", "cs"):
+        for limit in (LIMITS if data.get("sentences") else (int(opts.get("context_limit", 64)),)):
+            settings = dict(opts, context_limit=limit)
+            lists[code, limit] = "\n".join(ranked(data, settings, code)).encode("utf-8")
+        lists[code] = lists[code, int(opts.get("context_limit", 64))]
+    return lists
 
 
 async def refresh(recognizer, opts):
@@ -116,9 +124,9 @@ async def refresh(recognizer, opts):
             lists = await asyncio.to_thread(build_lists, data, opts)
             if lists != recognizer.automatic:
                 recognizer.automatic = lists
-                log.info("HA context refreshed (%d areas, %d floors, %d eligible entities, limit %d)",
+                log.info("HA context refreshed (%d areas, %d floors, %d eligible entities, %d sentence templates, limit %d)",
                          len(data.get("areas", [])), len(data.get("floors", [])),
-                         len(data["entities"]), recognizer.limit)
+                         len(data["entities"]), len(data.get("sentences", [])), recognizer.limit)
             delay = 15
             await asyncio.sleep(120)
         except Exception as exc:

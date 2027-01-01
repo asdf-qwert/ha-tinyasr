@@ -58,6 +58,21 @@ class ContextTests(unittest.TestCase):
         self.assertEqual([x[0] for x in lib.mock_calls[:3]],
                          ["tinyasr_file_new", "tinyasr_file_set_context", "tinyasr_file_push"])
 
+    def test_comparison_uses_selected_context_only(self):
+        r = Recognizer(2, 5, ["manual"], 1.3, 64)
+        r.automatic = {("cs", 128): b"more", "cs": b"normal"}
+        lib = Mock()
+        lib.tinyasr_file_new.return_value = 1
+        lib.tinyasr_file_next.return_value = None
+        with patch("recognizer._lib", lib), patch.object(r, "model", return_value=2):
+            r.transcribe(bytes(320), "test", "cs", 1, 1.6, 128)
+            r.transcribe(bytes(320), "test", "cs", 4, 0, 128)
+            lib.tinyasr_file_ha_context.assert_not_called()
+            r.transcribe(bytes(320), "test", "cs", 4, 1.6, 128)
+            lib.tinyasr_file_ha_context.assert_called_once_with(1, b"manual.", b"more", 1.6, 128)
+            r.transcribe(bytes(320), "test", "cs")
+            lib.tinyasr_file_ha_context.assert_called_with(1, b"manual.", b"normal", 1.3, 64)
+
     def test_cleanup_on_error(self):
         lib = Mock()
         lib.tinyasr_file_set_context.side_effect = RuntimeError

@@ -1,5 +1,5 @@
 name: "TinyASR Context"
-version: "0.5.0"
+version: "0.7.0"
 slug: "tinyasr_context"
 url: "https://github.com/asdf-qwert/ha-tinyasr"
 description: "Local Wyoming speech recognition with optional context hints for short commands"
@@ -9,6 +9,12 @@ arch:
 init: false
 boot: auto
 startup: application
+# the accuracy test page
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:ear-hearing
+panel_title: TinyASR Context
+panel_admin: true
 discovery:
   - wyoming
 homeassistant_api: true
@@ -24,6 +30,8 @@ options:
     - en
   threads: 3
   beam: 4
+  corrections: []
+  keep_recordings: false
   log_text: false
   context_phrases: []
   context_score: 1.3
@@ -43,6 +51,10 @@ schema:
     - list(af|am|ar|as|az|ba|be|bg|bn|bs|ckb|cs|da|de|el|en|es|et|fa|fi|fr|gu|he|hi|hr|hu|hy|id|is|it|ja|ka|kk|km|kn|ko|ku|ky|lo|lt|lv|mk|ml|mn|mr|ms|my|nb|nl|nn|or|pa|pl|pt|ro|ru|si|sk|sl|sq|sr|sv|ta|te|tg|th|tk|tr|tt|uk|ur|uz|vi|yue|zh-Hans|zh-Hant)
   threads: int(1,4)
   beam: int(1,8)
+  corrections:
+    - heard: str
+      meant: str
+  keep_recordings: bool
   log_text: bool
   context_phrases:
     - str

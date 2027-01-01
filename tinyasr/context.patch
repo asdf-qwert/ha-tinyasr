@@ -60,13 +60,13 @@ index 4d4f8cc..873948a 100644
  /// `title` (highest priority: chat/contact/channel name), `description` (chat description / user bio),
  /// `caption` (video caption). Common 1-piece words are automatically filtered out using the model's BPE vocabulary.
 diff --git a/src/file.rs b/src/file.rs
-index d761668..fa48a30 100644
+index 420ab75..13083d9 100644
 --- a/src/file.rs
 +++ b/src/file.rs
-@@ -21,6 +21,12 @@ use crate::{Models, Word};
- 
- /// Frames of silence that end a sentence.
- const LONG: usize = 75;
+@@ -24,6 +24,12 @@ const LONG: usize = 75;
+ /// Frames of silence (1 s) kept before speech the VAD has not flagged yet: what `compress` keeps before a piece's first
+ /// speech when the audio is given whole.
+ const LEAD: usize = 25;
 +
 +#[cfg(feature = "std")]
 +pub(crate) struct Hints {
@@ -76,7 +76,7 @@ index d761668..fa48a30 100644
  /// Maximum left context frames a subsequent piece may request (4 s).
  const MAX_CTX: usize = (4 * SR / FR) as usize;
  
-@@ -95,6 +101,24 @@ impl<'m> Transcription<'m> {
+@@ -98,6 +104,24 @@ impl<'m> Transcription<'m> {
          self.total_samples += pcm.len();
      }
  
@@ -132,10 +132,10 @@ index 1928d30..4292471 100644
              exec: None,
          })
 diff --git a/src/model.rs b/src/model.rs
-index d9b2588..f93e1f0 100644
+index bda7d67..abd0286 100644
 --- a/src/model.rs
 +++ b/src/model.rs
-@@ -2127,6 +2127,18 @@ impl Model {
+@@ -2145,6 +2145,18 @@ impl Model {
          crate::context::ContextGraph::from_sources(&self.pieces, ids, sources, score)
      }
  

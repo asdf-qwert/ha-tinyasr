@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0
+
+- Update the locally patched TinyASR decoder to 82df8aa. Language packs are unchanged.
+- Merge the 0.6.0 accuracy page and phrase corrections into TinyASR Context. Recordings remain off by default.
+- Compare beam width, context strength and phrase limits in Czech or English. Apply a tested profile without restarting.
+- Optional sentence hints from registered Assist voice triggers. No additional HA permissions.
+
+## 0.6.0 (upstream)
+
+- New `corrections` option: replace phrases that are often misheard with what you meant.
+- New accuracy test page (**Open Web UI**) for administrators: listen to recent voice commands, see what was heard, add corrections without a restart, and compare beam widths on your own recordings. Recordings are only kept if you turn that on, and only in memory. The scoring is based on work by @asdf-qwert (#3).
+
 ## 0.5.0
 
 - New permission: Home Assistant API access (admin level) for automatic context, enabled by default.

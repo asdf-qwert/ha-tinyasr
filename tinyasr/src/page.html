@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TinyASR accuracy test</title>
+<style>
+:root { color-scheme: light dark; --bg: #f5f6f7; --card: #fff; --text: #1c1f23; --soft: #5c6570; --line: #d9dde2; --accent: #0277a8; --on-accent: #fff; --good: #1e7b3c; --bad: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #111417; --card: #1b1f24; --text: #e6e9ec; --soft: #a0a9b3; --line: #343b43; --accent: #5cc0ea; --on-accent: #08202b; --good: #6fd08c; --bad: #ff9a90; } }
+:root.light { color-scheme: light; --bg: #f5f6f7; --card: #fff; --text: #1c1f23; --soft: #5c6570; --line: #d9dde2; --accent: #0277a8; --on-accent: #fff; --good: #1e7b3c; --bad: #b3261e; }
+:root.dark { color-scheme: dark; --bg: #111417; --card: #1b1f24; --text: #e6e9ec; --soft: #a0a9b3; --line: #343b43; --accent: #5cc0ea; --on-accent: #08202b; --good: #6fd08c; --bad: #ff9a90; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 Roboto, system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 24px; font-weight: 500; margin: 0 0 4px; }
+h2 { font-size: 18px; font-weight: 500; margin: 0; }
+p { margin: 0; }
+.soft { color: var(--soft); font-size: 14px; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-top: 16px; padding: 16px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.bar > div { flex: 1 1 260px; }
+.row { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
+.heard { font-size: 18px; overflow-wrap: anywhere; margin: 4px 0 8px; }
+.form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-top: 8px; }
+label.field { flex: 1 1 220px; font-size: 14px; color: var(--soft); min-width: 0; }
+input[type=text] { display: block; width: 100%; margin-top: 2px; padding: 8px 10px; font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+button { font: inherit; font-size: 14px; font-weight: 500; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--accent); cursor: pointer; }
+button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.buttons:not(:has(button:not([hidden]))) { display: none; }
+.switch { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
+.switch input { width: 22px; height: 22px; accent-color: var(--accent); }
+.good { color: var(--good); } .bad { color: var(--bad); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; margin-top: 12px; font-variant-numeric: tabular-nums; }
+th, td { text-align: start; padding: 8px 12px 8px 0; border-top: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 14px; font-weight: 500; color: var(--soft); border-top: 0; }
+#error { position: fixed; inset: auto 16px 16px; max-width: 728px; margin: 0 auto; padding: 12px 16px; border-radius: 8px; background: var(--card); border: 1px solid var(--bad); color: var(--bad); }
+[hidden] { display: none !important; }
+
+:root { --accent:#026a73; --on-accent:#fff; }
+:root.dark { --accent:#5ee8da; --on-accent:#002e2b; }
+@media (prefers-color-scheme:dark) { :root:not(.light) { --accent:#5ee8da; --on-accent:#002e2b; } }
+main{max-width:900px} h1{font-size:clamp(22px,4vw,30px);letter-spacing:-.03em;font-weight:650}
+h2{font-weight:620;letter-spacing:-.02em} section{padding:20px;border-radius:16px}
+.brand{font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.06em;display:flex;align-items:center;gap:8px}
+select{font:inherit;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
+#current{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:550;margin-top:8px}
+#ready,#verdict:not(:empty),.soft + .form{margin-top:8px}
+#recordings,#corrections{overflow-wrap:anywhere}
+button:hover:enabled{border-color:var(--accent)}button.main:hover:enabled{filter:brightness(.93)}
+.switch input{margin:0}#keep-text{font-size:14px;font-weight:600}
+#results .winner {color:var(--good);font-weight:600}
+@media (max-width:600px){main{padding:14px 10px 40px}section{padding:14px}th,td{font-size:13px;white-space:normal;padding:8px 6px 8px 0}th:nth-child(5),td:nth-child(5){display:none}td button{padding:0 6px}input[type=text]{min-width:0}}
+</style>
+</head>
+<body>
+<main>
+  <div class="bar"><span class="brand"><svg width="26" height="24" viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" aria-hidden="true"><path d="M2 10v4m5-9v14M12 2v20m5-15v10m5-8v6"/></svg>TinyASR Context</span>
+    <select id="lang" aria-label="Jazyk / Language"><option value="cs">Čeština</option><option value="en">English</option></select></div>
+  <h1 data-t="title"></h1><p id="current"></p>
+  <section>
+    <div class="bar"><div><h2 data-t="keep"></h2><p class="soft" data-t="privacy"></p></div>
+    <label class="switch"><input type="checkbox" id="keep" disabled><span id="keep-text"></span></label></div>
+  </section>
+  <section>
+    <div class="bar"><h2 data-t="recordings"></h2><button id="forget" hidden data-t="clear"></button></div>
+    <p class="soft" id="empty"></p><div id="recordings"></div>
+  </section>
+  <section>
+    <div class="bar"><h2 data-t="compareTitle"></h2>
+      <div class="buttons" style="flex:0 1 auto">
+        <select id="axis" aria-label="Parametr / Parameter"><option value="beam" data-t="beam"></option><option value="score" data-t="score"></option><option value="limit" data-t="limit"></option></select>
+        <button class="main" id="compare" disabled data-t="compare"></button>
+      </div>
+    </div>
+    <p class="soft" id="ready"></p>
+    <div class="scroll"><table id="results" hidden>
+      <thead><tr><th id="axis-title"></th><th data-t="exact"></th><th data-t="wrong"></th><th data-t="median"></th><th data-t="slow"></th><th></th></tr></thead><tbody></tbody>
+    </table></div>
+    <p class="soft" id="verdict" aria-live="polite"></p>
+  </section>
+  <section>
+    <h2 data-t="fixes"></h2>
+    <p class="soft" data-t="notice"></p>
+    <div id="corrections"></div>
+    <form class="form row" id="add">
+      <label class="field"><span data-t="heard"></span><input type="text" name="heard" dir="auto" autocomplete="off" required></label>
+      <label class="field"><span data-t="meant"></span><input type="text" name="meant" dir="auto" autocomplete="off" required></label>
+      <button data-t="add"></button>
+    </form>
+  </section>
+</main>
+<div id="error" role="alert" hidden></div>
+<script>
+const $ = id => document.getElementById(id);
+const labels = {
+  title:["Přesnost přepisu","Recognition accuracy"],keep:["Uchovat poslední nahrávky","Keep recent recordings"],
+  privacy:["Správci mohou přehrát až 20 posledních povelů všech uživatelů do délky 30 sekund. Nahrávky zůstanou v paměti do vypnutí této volby nebo restartu aplikace.","Administrators can listen to the last 20 commands of up to 30 seconds from all users. Recordings stay in memory until you turn this off or restart the app."],
+  recordings:["Nahrávky","Recordings"],clear:["Smazat vše","Delete all"],compareTitle:["Porovnání nastavení","Compare settings"],
+  beam:["Šířka hledání","Beam width"],score:["Síla kontextu","Context strength"],limit:["Limit frází","Phrase limit"],
+  compare:["Porovnat","Compare"],exact:["Přesně","Exact"],wrong:["Chyby slov","Word errors"],median:["Medián","Median"],slow:["Nejpomalejší","Slowest"],
+  fixes:["Opravy přepisu","Corrections"],notice:["Opravy platí ihned pro všechny uživatele a jazyky. Zadávejte celé fráze, aby nedošlo k záměně v jiném povelu.","Changes take effect immediately for all users and languages. Use specific phrases to avoid changing other commands."],
+  heard:["Rozpoznaný text","Heard"],meant:["Správné znění","Meant"],add:["Přidat","Add"],fix:["Přidat opravu","Add correction"],
+  right:["Je to správně","It’s right"],play:["Přehrát","Play"],stop:["Zastavit","Stop"],audioError:["Nahrávku nelze přehrát.","Could not play this recording."],
+  said:["Co jste řekli","What you said"],del:["Smazat","Delete"],on:["Zapnuto","On"],off:["Vypnuto","Off"],
+  waiting:["Řekněte asistentovi povel. Nahrávka se objeví zde.","Speak a command to your assistant to see it here."],
+  first:["Pro test zapněte uchování nahrávek a řekněte několik povelů.","Enable recordings for a test and speak a few commands."],
+  silent:["Bez přepisu","No speech detected"],corrected:["Po opravě → ","After correction → "],ok:["Správně","Correct"],bad:["Chybný přepis","Misheard"],
+  marked:["Ověřené nahrávky","Checked recordings"],raw:["Test probíhá bez oprav přepisu. Povely se nevykonají.","Tests skip corrections and never execute commands."],
+  mark:["Nejdřív potvrďte přepis nebo vyplňte správné znění.","Confirm a transcript or fill in what you said first."],
+  active:["Aktivní","In use"],use:["Použít","Use"],remove:["Odebrat","Remove"],
+  testing:["Testuji","Testing"],best:["Nejpřesnější hodnota","Most accurate value"],same:["Všechny hodnoty mají stejnou přesnost.","All settings have the same accuracy."],
+  small:["Malý vzorek může výsledek zkreslit.","A small sample can be misleading."],
+  stale:["Nahrávky nebo parametry se změnily. Spusťte nové porovnání.","Recordings or settings changed. Compare again."],
+  needsBeam:["Kontext vyžaduje šířku hledání alespoň 2 a dostupné fráze.","Context requires a beam of at least 2 and available hints."],
+  needsLimit:["Pro porovnání limitů je třeba zapnout automatický kontext a zvolit sílu vyšší než 0.","Limit tests require automatic context and nonzero strength."],
+  failed:["Požadavek se nezdařil. Zkontrolujte zadané hodnoty a připojení k HA.","Request failed. Check your input and the HA connection."],
+  duplicate:["Obě fráze jsou stejné.","Both phrases are the same."],saveError:["HA změnu neuložil.","HA did not save this change."],
+  offContext:["Kontext není aktivní","Context inactive"]
+};
+let lang = navigator.language.startsWith("cs") ? "cs" : "en";
+try {lang=localStorage.getItem("tinyasr.language") || (parent.document.documentElement.lang.startsWith("cs")?"cs":lang);}catch{}
+const t=k=>labels[k][lang==="cs"?0:1];
+const num=n=>n.toLocaleString(lang,{maximumFractionDigits:3});
+function translate(){
+  document.documentElement.lang=lang;
+  document.title="TinyASR · "+t("title");
+  $("lang").value=lang;
+  for(const node of document.querySelectorAll("[data-t]"))node.textContent=t(node.dataset.t);
+}
+translate();
+const values={beam:[1,2,3,4,5,6,8],score:[0,0.7,1,1.3,1.6,1.8,2],limit:[32,64,128,256]};
+let state = null, comparing = false, playing = null, changes = 0;
+
+// Follow the Home Assistant theme when the page is shown inside it.
+try {
+  const probe = document.createElement("canvas").getContext("2d");
+  probe.fillStyle = getComputedStyle(parent.document.documentElement).getPropertyValue("--primary-background-color").trim();
+  if (parent !== window && /^#[0-9a-f]{6}$/.test(probe.fillStyle)) {
+    const [r, g, b] = probe.fillStyle.match(/[0-9a-f]{2}/g).map(x => parseInt(x, 16));
+    document.documentElement.className = 0.3 * r + 0.6 * g + 0.1 * b < 128 ? "dark" : "light";
+  }
+} catch { /* opened on its own */ }
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+function fail(message) {
+  $("error").textContent = message;
+  $("error").hidden = false;
+  clearTimeout(fail.timer);
+  fail.timer = setTimeout(() => $("error").hidden = true, 8000);
+}
+async function call(path, body) {
+  const response = await fetch("api/" + path, body === undefined ? {} :
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!response.ok) {
+    const msg=await response.text();
+    throw new Error(t(response.status===502?"saveError":response.status===409?"stale":msg.includes("Both texts")?"duplicate":"failed"));
+  }
+  return response.json();
+}
+async function change(path, body) {
+  changes++;
+  try { show(await call(path, body)); return true; }
+  catch (error) { fail(error.message); if (state) show(state); return false; }
+  finally { changes++; }
+}
+
+const rows = new Map();
+function makeRow(r) {
+  const input = el("input", { type: "text", dir: "auto", autocomplete: "off", value: r.said ?? "" });
+  const save = said => change("recordings/" + r.id, { said });
+  const row = {
+    r, input, info: el("span", { className: "soft" }), heard: el("p", { className: "heard", dir: "auto" }),
+    sent: el("p", { className: "soft", dir: "auto" }), mark: el("p", { className: "soft" }),
+    fix: el("button", { type: "button", textContent: t("fix") }),
+    right: el("button", { type: "button", textContent: t("right") }),
+  };
+  const play = el("button", { type: "button", textContent: t("play") });
+  play.onclick = () => {
+    if (playing) { playing.pause(); const same = playing.id == r.id; playing.done(); if (same) return; }
+    const audio = new Audio("api/recordings/" + r.id + ".wav");
+    audio.id = r.id;
+    audio.done = audio.onended = () => { play.textContent = t("play"); playing = null; };
+    playing = audio; play.textContent = t("stop");
+    audio.play().catch(() => { if (playing === audio) { audio.done(); fail(t("audioError")); } });
+  };
+  input.onchange = () => save(input.value);
+  row.right.onclick = () => { input.value = row.r.heard; save(row.r.heard); };
+  row.fix.onclick = () => {
+    const form = $("add");
+    form.heard.value = row.r.heard; form.meant.value = input.value;
+    form.scrollIntoView({ block: "center" }); form.heard.focus();
+  };
+  const form = el("form", { className: "form" },
+    el("label", { className: "field" }, t("said"), input),
+    el("div", { className: "buttons" }, row.right, row.fix));
+  form.onsubmit = event => { event.preventDefault(); input.blur(); };
+  row.node = el("div", { className: "row" },
+    el("div", { className: "bar" }, row.info, el("div", { className: "buttons", style: "flex: 0 0 auto" }, play,
+      el("button", { type: "button", textContent: t("del"), onclick: () => change("forget", { id: r.id }) }))),
+    row.heard, row.sent, form, row.mark);
+  return row;
+}
+function show(next) {
+  state = next;
+  $("keep").checked = state.keep;
+  $("keep-text").textContent = state.keep ? t("on") : t("off");
+  $("forget").hidden = !state.recordings.length;
+  $("empty").hidden = !!state.recordings.length;
+  $("keep").disabled=false;
+  $("empty").textContent = t(state.keep?"waiting":"first");
+  $("current").textContent = [t("beam")+" "+state.beam, ...(state.beam>1 && state.score>0 && (state.automatic || state.manual)
+    ? [t("score")+" "+num(state.score),t("limit")+" "+state.limit] : [t("offContext")])].join("  ·  ");
+  const ids = new Set(state.recordings.map(r => r.id));
+  for (const [id, row] of rows) if (!ids.has(id)) { if (playing?.id == id) { playing.pause(); playing.done(); } row.node.remove(); rows.delete(id); }
+  let before = null;
+  for (const r of state.recordings) {
+    let row = rows.get(r.id);
+    if (!row) rows.set(r.id, row = makeRow(r));
+    if (!row.node.isConnected) before ? before.after(row.node) : $("recordings").prepend(row.node);
+    before = row.node;
+    row.r = r;
+    const when = new Date(r.time * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    row.info.textContent = `${when} · ${r.lang} · ${r.seconds.toFixed(1)} s`;
+    row.heard.textContent = r.heard || t("silent");
+    row.sent.textContent = r.sent === r.heard ? "" : t("corrected") + r.sent;
+    row.right.hidden = !r.heard || r.said !== null;
+    row.fix.hidden = r.said === null || r.right || !r.heard || r.sent !== r.heard;
+    row.mark.textContent = r.said === null ? "" : r.right ? t("ok") : t("bad");
+    row.mark.className = "soft " + (r.right ? "good" : "bad");
+  }
+  const checked = state.recordings.filter(r => r.said !== null).length;
+  const axis=$("axis").value;
+  const blocked=axis!=="beam" && (state.beam<2 || !(state.automatic || state.manual)) ? "needsBeam"
+    : axis==="limit" && (!state.automatic || !state.score) ? "needsLimit" : "";
+  $("ready").textContent=blocked?t(blocked):checked?t("marked")+" "+checked+". "+t("raw"):t("mark");
+  $("compare").disabled=comparing || !checked || !!blocked;
+  if(!comparing && fingerprint && fingerprint!==signature())reset();
+  for(const node of document.querySelectorAll("[data-value]")){
+    const current=+node.dataset.value===state[axis];
+    node.replaceChildren(current?el("span",{className:"soft",textContent:t("active")}):
+      el("button",{type:"button",textContent:t("use"),disabled:comparing,onclick:()=>change("beam",{...profile(),[axis]:+node.dataset.value})}));
+  }
+  $("corrections").replaceChildren(...state.corrections.map(c => el("div", { className: "row bar" },
+    el("div", {}, el("p", { className: "soft", dir: "auto", textContent: c.heard }), el("p", { dir: "auto", textContent: c.meant })),
+    el("button", { type: "button", textContent: t("remove"), ariaLabel: t("remove")+" "+c.heard, onclick: () => change("corrections/remove", c) }))));
+}
+
+$("keep").onchange = event => change("keep", { keep: event.target.checked });
+$("forget").onclick = () => change("forget", {});
+$("add").onsubmit = async event => {
+  event.preventDefault();
+  const form = event.target;
+  if (await change("corrections", { heard: form.heard.value, meant: form.meant.value })) form.reset();
+};
+let fingerprint="";
+const profile=()=>({beam:state.beam,score:state.score,limit:state.limit});
+const signature=()=>JSON.stringify([profile(),state.recordings.filter(r=>r.said).map(r=>[r.id,r.said])]);
+function reset(){fingerprint="";$("results").hidden=true;$("results").tBodies[0].replaceChildren();$("verdict").textContent="";}
+$("axis").onchange=()=>{reset();if(state)show(state);};
+$("lang").onchange=()=>{
+  lang=$("lang").value;
+  try {localStorage.setItem("tinyasr.language",lang);} catch{}
+  translate();reset();if(playing){playing.pause();playing.done();}
+  rows.clear();$("recordings").replaceChildren();if(state)show(state);
+};
+$("compare").onclick=async()=>{
+  const ids=state.recordings.filter(r=>r.said!==null).map(r=>r.id),axis=$("axis").value,base=profile();
+  const options=[...new Set([base[axis],...values[axis]])].sort((a,b)=>a-b);
+  reset();fingerprint=signature();comparing=true;
+  $("axis").disabled=$("lang").disabled=$("compare").disabled=true;
+  $("results").hidden=false;$("axis-title").textContent=t(axis);
+  const results=[],body=$("results").tBodies[0];
+  try {
+    for(const v of options){
+      if(fingerprint!==signature())throw new Error(t("stale"));
+      $("verdict").textContent=t("testing")+" "+num(v)+"…";
+      const r=await call("compare",{...base,[axis]:v,ids});
+      if(r.count!==ids.length || fingerprint!==signature())throw new Error(t("stale"));
+      results.push(r);
+      const last=el("td");last.dataset.value=v;
+      const cells=[num(v),r.exact+"/"+r.count,r.wrong+"/"+r.total,Math.round(r.median*1000)+" ms",Math.round(r.slowest*1000)+" ms"];
+      body.append(el("tr",{},...cells.map(textContent=>el("td",{textContent})),last));
+      show(state);
+    }
+    const score=r=>r.wrong*1000-r.exact, least=Math.min(...results.map(score));
+    const best=results.filter(r=>score(r)===least).map(r=>num(r[axis]));
+    for(const [i,r] of results.entries())if(score(r)===least)body.rows[i].className="winner";
+    $("verdict").textContent=(best.length===options.length?t("same"):t("best")+" "+best.join(", ")+".")+(ids.length<20?" "+t("small"):"");
+  }catch(error){reset();fail(error.message);}
+  comparing=false;$("axis").disabled=$("lang").disabled=false;show(state);
+};
+async function poll() {
+  const before = changes;
+  try { const next = await call("state"); if (before === changes) show(next); }
+  catch (error) { if (!state) fail(error.message); }
+  setTimeout(poll, document.hidden ? 15000 : 3000);
+}
+poll();
+</script>
+</body>
+</html>

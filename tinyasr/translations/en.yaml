@@ -8,6 +8,12 @@ configuration:
   beam:
     name: Beam width
     description: 1 is fastest, 4 is the default, higher is slower and can be slightly more accurate.
+  corrections:
+    name: Corrections
+    description: Phrases that are often misheard. "heard" is the wrong text and "meant" is what to use instead. Capital letters and punctuation in "heard" do not matter. Only whole words are replaced.
+  keep_recordings:
+    name: Keep recent recordings
+    description: Keep the last 20 voice commands for the accuracy test page (Open Web UI). They stay in memory and are erased when this is turned off or the app restarts. Administrators can listen to them.
   log_text:
     name: Log recognized text
     description: Write what was said to the app log. Useful while testing.
