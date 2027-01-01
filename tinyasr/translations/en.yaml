@@ -41,6 +41,9 @@ configuration:
   entity_aliases:
     name: Entity aliases
     description: "Include alternative names of supported entities."
+  sentence_hints:
+    name: Voice commands from automations
+    description: "Use short phrases from registered sentence triggers. Requires automatic context. May also include workarounds for transcription errors."
   exposed_only:
     name: Only entities exposed to Assist
     description: "Recommended. Switching this off includes other supported entities but never grants voice control."

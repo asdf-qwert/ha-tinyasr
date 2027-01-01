@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tinyasr" / "src"))
 from ha_context import Reader, inventory, refresh
-from vocabulary import clean, ranked
+from vocabulary import clean, ranked, sentence_hints
 
 AREAS = [{"name": "Office", "aliases": ["Desk", "DESK", "Study", None]}]
 DATA = {
@@ -27,6 +27,44 @@ DATA = {
 
 
 class VocabularyTests(unittest.TestCase):
+    def test_sentences(self):
+        examples = ["(zapni|spusť) [režim] koupání", "(zapni|spusť|aktivuj) kino",
+                    "otevři (lamely|lamili) {misto}", "set the lights to {0..100:level}",
+                    "(start|run) [a (movie|film)] night", "Écoute la radio", "éCOUTE la radio"]
+        hints = sentence_hints(examples, 64)
+        self.assertIn("zapni režim koupání", hints)
+        self.assertIn("spusť koupání", hints)
+        self.assertIn("otevři lamely", hints)
+        self.assertIn("start a movie night", hints)
+        self.assertNotIn("otevři lamili", hints)
+        self.assertNotIn("run night", hints)
+        self.assertEqual(len([s for s in hints if s.casefold() == "écoute la radio"]), 1)
+        self.assertEqual(hints, sentence_hints(examples[::-1], 64))
+        self.assertFalse(any("{" in s or "[" in s or "|" in s for s in hints))
+
+    def test_sentence_limits_and_opt_in(self):
+        bad = ["{name}", "(unclosed", "a;b", "x" * 1025, "a {{ command }}",
+               "hello\nworld", "((((((" + "(one|two)" + "))))))", None, 42]
+        self.assertEqual(sentence_hints(bad, 16), [])
+        data = {"sentences": ["play music " + chr(0x410+i) for i in range(24)]}
+        self.assertFalse(ranked(data, {}))
+        self.assertEqual(len(ranked(data, {"sentence_hints": True, "context_limit": "32"})), 8)
+
+    def test_optional_sentence_api(self):
+        opts = dict(entity_aliases=False, entity_names=False, sentence_hints=True)
+        def request(kind):
+            if kind == "conversation/sentences/list":
+                return {"trigger_sentences": ["movie night"]}
+            return AREAS if kind == "config/area_registry/list" else []
+        client = Mock(request=request)
+        self.assertIn("movie night", ranked(inventory(client, opts), opts))
+        client = Mock()
+        client.request.side_effect = [AREAS, [], RuntimeError("private")]
+        with self.assertLogs("tinyasr", "WARNING") as logs:
+            names = ranked(inventory(client, opts), opts)
+        self.assertIn("Office", names)
+        self.assertNotIn("private", str(logs.output))
+
     def test_scopes_and_deduplication(self):
         names = [name.casefold() for name in ranked(DATA, {})]
         self.assertCountEqual(names, ["office", "desk", "study", "ground", "downstairs",

@@ -25,6 +25,7 @@ Restart the app after changing an option.
 | `area_names`, `area_aliases` | `true` | Include room names and alternative forms independently. |
 | `floor_names`, `floor_aliases` | `true` | Include floor names and alternative forms independently. |
 | `entity_names`, `entity_aliases` | `true` | Include friendly names and aliases of supported entities. |
+| `sentence_hints` | `false` | Sample registered sentence triggers when automatic context is on. |
 | `exposed_only` | `true` | Restrict entities to those exposed to Assist. Areas and floors are independent. |
 | `manual_context` | `true` | Keep manual hints first. Disable to ignore the list without deleting it. |
 
@@ -37,6 +38,12 @@ No separate password, cloud account or automation is required. After model downl
 After an HA rename or exposure change, allow two minutes for refresh. New requests use the updated list. A failed refresh drops automatic hints and retries, starting after 15 seconds. Manual hints still work. Changes to the app options themselves require an app restart.
 
 The app ignores hidden, disabled, diagnostic and configuration entries, unsupported domains and technical labels. It prioritizes short nicknames and distinctive device terms, then balances sources to avoid filling the list with variants of one name. Czech recognition also gets a few common verb combinations for eligible devices. The first 768 ranked candidates are available to the decoder. It skips duplicates and phrases it cannot encode in 2–12 model tokens. The selected limit is a ceiling. Recognition hints never grant permission to operate an entity.
+
+### Sentence hints
+
+With this option on, the app requests [registered trigger sentences](https://github.com/home-assistant/core/blob/2026.12.4/homeassistant/components/conversation/http.py) via `conversation/sentences/list` during each refresh. This requires the existing admin permission. It does not retrieve automation actions, read YAML files or change which commands Assist accepts. The entity exposure filter applies only to entity metadata. Trigger text can contain private names, codes and workarounds for recognition errors. Leave this option off if those should stay out of recognition hints.
+
+For example, `(start|activate) [the] movie mode` can suggest “start movie mode” and “start the movie mode”. The sampler takes the first alternative and keeps or drops optional words as a group. It also considers the second word in a leading group if it appears in that position in multiple distinct groups. It can keep a short prefix before a slot, without guessing values. It skips complex patterns such as permutations. Standalone misspellings can still be selected. The sampler reads up to 2,048 templates of up to 1,024 characters each and offers up to one quarter of the phrase limit. Manual hints still take priority. Languages share these suggestions. Test recognition with your own microphone, including unrelated commands.
 
 ### Evaluation
 

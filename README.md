@@ -17,6 +17,8 @@ This fork of [al-faheem/ha-tinyasr](https://github.com/al-faheem/ha-tinyasr) pri
 
 **Permission change in 0.5.0** — the app requests [Home Assistant API access](https://developers.home-assistant.io/docs/apps/communication/) through Supervisor. This grants admin-level access. The vocabulary reader uses only metadata queries and a fixed template for friendly names. It does not change exposure or execute commands. Disabling automatic context stops the queries but does not revoke the app permission.
 
+Optionally include [voice commands from automations](tinyasr/DOCS.md#sentence-hints) in the vocabulary. This reads registered trigger sentences using the existing permission. It is off by default.
+
 The engine patch in `tinyasr/context.patch` applies to the exact TinyASR revision pinned in the Dockerfile. It preserves the manual extraction path, counts encodable phrases, and caches one graph per loaded language pack. See [evaluation notes](tinyasr/DOCS.md#evaluation) for a comparison of the limits. The original measurements below are from upstream.
 
 ## Requirements

@@ -41,6 +41,9 @@ configuration:
   entity_aliases:
     name: Aliasy entit
     description: "Použít alternativní názvy podporovaných entit."
+  sentence_hints:
+    name: Hlasové příkazy z automatizací
+    description: "Do automatického kontextu zahrnout krátké fráze z registrovaných hlasových vět. Mohou mezi nimi být i opravy chyb přepisu."
   exposed_only:
     name: Pouze entity zpřístupněné Assistu
     description: "Doporučeno. Po vypnutí se použijí i ostatní podporované entity. Oprávnění k ovládání se nezmění."

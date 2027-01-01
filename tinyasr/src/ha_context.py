@@ -1,4 +1,4 @@
-"""Read HA name metadata through Supervisor. No audio or recognized text is sent."""
+"""Read HA vocabulary through Supervisor. No audio or recognized text is sent."""
 import asyncio
 import json
 import logging
@@ -59,6 +59,14 @@ def inventory(reader, opts):
     for group, prefix in (("areas", "area"), ("floors", "floor")):
         if opts.get(prefix + "_names", True) or opts.get(prefix + "_aliases", True):
             result[group] = reader.request(f"config/{prefix}_registry/list")
+    if opts.get("sentence_hints", False):
+        try:
+            sentences = reader.request("conversation/sentences/list")["trigger_sentences"]
+            if not isinstance(sentences, list):
+                raise ValueError("Unexpected sentence list")
+            result["sentences"] = sentences
+        except (RuntimeError, ValueError, KeyError, TypeError, TimeoutError):
+            log.warning("Sentence hints unavailable. Continuing with names and aliases.")
     if not (opts.get("entity_names", True) or opts.get("entity_aliases", True)):
         return result
     exposed = reader.request("homeassistant/expose_entity/list")["exposed_entities"]
