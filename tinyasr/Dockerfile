@@ -10,8 +10,11 @@ RUN git init -q . \
  && git remote add origin https://github.com/dkaraush/tinyasr.git \
  && git sparse-checkout set --no-cone /src /include /Cargo.toml /LICENSE /README.md \
  && git fetch -q --depth 1 --filter=blob:none origin "$TINYASR_COMMIT" \
- && git checkout -q FETCH_HEAD \
- && cargo rustc --release --lib --features c-api --crate-type cdylib
+ && git checkout -q FETCH_HEAD
+
+COPY context.patch /tmp/context.patch
+RUN git apply /tmp/context.patch \
+ && cargo rustc --offline --release --lib --features c-api --crate-type cdylib
 
 FROM $BUILD_FROM
 
@@ -26,6 +29,7 @@ RUN pip3 install --no-cache-dir wyoming==1.8.0 "numpy<2.3"
 
 COPY get_models.py /tmp/
 RUN python3 /tmp/get_models.py && rm /tmp/get_models.py
+RUN pip3 install --no-cache-dir websockets==15.0.1
 
 COPY --from=library /build/target/release/libtinyasr.so /build/LICENSE ./
 COPY src/ .

@@ -1,5 +1,5 @@
 name: "TinyASR Context"
-version: "0.4.2"
+version: "0.5.0"
 slug: "tinyasr_context"
 url: "https://github.com/asdf-qwert/ha-tinyasr"
 description: "Local Wyoming speech recognition with optional context hints for short commands"
@@ -11,6 +11,7 @@ boot: auto
 startup: application
 discovery:
   - wyoming
+homeassistant_api: true
 ports:
   10320/tcp: null
 ports_description:
@@ -26,6 +27,16 @@ options:
   log_text: false
   context_phrases: []
   context_score: 1.3
+  auto_context: true
+  context_limit: "64"
+  area_names: true
+  area_aliases: true
+  floor_names: true
+  floor_aliases: true
+  entity_names: true
+  entity_aliases: true
+  exposed_only: true
+  manual_context: true
 schema:
   preload:
     - list(af|am|ar|as|az|ba|be|bg|bn|bs|ckb|cs|da|de|el|en|es|et|fa|fi|fr|gu|he|hi|hr|hu|hy|id|is|it|ja|ka|kk|km|kn|ko|ku|ky|lo|lt|lv|mk|ml|mn|mr|ms|my|nb|nl|nn|or|pa|pl|pt|ro|ru|si|sk|sl|sq|sr|sv|ta|te|tg|th|tk|tr|tt|uk|ur|uz|vi|yue|zh-Hans|zh-Hant)
@@ -35,3 +46,13 @@ schema:
   context_phrases:
     - str
   context_score: float(0,3)
+  auto_context: bool
+  context_limit: list(32|64|128|256)
+  area_names: bool
+  area_aliases: bool
+  floor_names: bool
+  floor_aliases: bool
+  entity_names: bool
+  entity_aliases: bool
+  exposed_only: bool
+  manual_context: bool

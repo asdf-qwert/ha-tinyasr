@@ -1,0 +1,156 @@
+diff --git a/src/context.rs b/src/context.rs
+index b207410..7f8540a 100644
+--- a/src/context.rs
++++ b/src/context.rs
+@@ -50,10 +50,18 @@ impl ContextGraph {
+     /// Build a context graph from explicit phrases using `pieces` and `allowed_ids`.
+     /// Returns `None` if none of the phrases encode into >= 2 valid tokens.
+     pub fn from_phrases(pieces: &[String], allowed_ids: &[u32], phrases: &[&str], score: f32) -> Option<Self> {
++        Self::ranked(pieces, allowed_ids, &phrases[..phrases.len().min(MAX_PHRASES * 2)], score, MAX_PHRASES * 2).0
++    }
++
++    // Count distinct encodable phrases, not case variants. Skip unencodable entries.
++    pub(crate) fn ranked(pieces: &[String], allowed_ids: &[u32], phrases: &[&str], score: f32, limit: usize) -> (Option<Self>, usize) {
+         let score = if score > 0.0 && score.is_finite() { score } else { DEFAULT_CONTEXT_SCORE };
+         let bpe = BpeEncoder::new(pieces, allowed_ids);
+         let mut seqs: Vec<Vec<u32>> = Vec::new();
+-        for &raw in phrases.iter().take(MAX_PHRASES * 2) {
++        let mut used = 0;
++        for &raw in phrases {
++            if used >= limit.min(256) { break; }
++            let before = seqs.len();
+             let trimmed = raw.trim();
+             if trimmed.is_empty() {
+                 continue;
+@@ -76,11 +84,12 @@ impl ContextGraph {
+                     }
+                 }
+             }
++            if seqs.len() != before { used += 1; }
+         }
+         if seqs.is_empty() {
+-            return None;
++            return (None, 0);
+         }
+-        Some(Self::from_token_seqs(&seqs, pieces.len(), score))
++        (Some(Self::from_token_seqs(&seqs, pieces.len(), score)), used)
+     }
+ 
+     /// Build the Aho-Corasick automaton directly from token ID sequences (also used by unit tests).
+diff --git a/src/ffi.rs b/src/ffi.rs
+index 4d4f8cc..873948a 100644
+--- a/src/ffi.rs
++++ b/src/ffi.rs
+@@ -513,6 +513,17 @@ pub unsafe extern "C" fn tinyasr_file_new(m: *const Models, lang: *const c_char,
+     }
+ }
+ 
++/// # Safety: file is live and uniquely borrowed, strings are null or NUL-terminated UTF-8.
++#[cfg(feature = "std")]
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn tinyasr_file_ha_context(
++    file: *mut CFile, title: *const c_char, names: *const c_char, score: f32, limit: u32,
++) -> usize {
++    let Some(f) = (unsafe { file.as_mut() }) else { return 0 };
++    let (a, b) = unsafe { (text(title), text(names)) };
++    f.f.ha_context(a, b, score, limit.min(256) as usize)
++}
++
+ /// Set context biasing for a file transcription from raw text (any may be NULL/empty):
+ /// `title` (highest priority: chat/contact/channel name), `description` (chat description / user bio),
+ /// `caption` (video caption). Common 1-piece words are automatically filtered out using the model's BPE vocabulary.
+diff --git a/src/file.rs b/src/file.rs
+index d761668..fa48a30 100644
+--- a/src/file.rs
++++ b/src/file.rs
+@@ -21,6 +21,12 @@ use crate::{Models, Word};
+ 
+ /// Frames of silence that end a sentence.
+ const LONG: usize = 75;
++
++#[cfg(feature = "std")]
++pub(crate) struct Hints {
++    lang: usize, title: String, names: String, score: f32, limit: usize,
++    graph: Option<crate::context::ContextGraph>, used: usize,
++}
+ /// Maximum left context frames a subsequent piece may request (4 s).
+ const MAX_CTX: usize = (4 * SR / FR) as usize;
+ 
+@@ -95,6 +101,24 @@ impl<'m> Transcription<'m> {
+         self.total_samples += pcm.len();
+     }
+ 
++    // One cached graph per pack. A changed list invalidates it.
++    #[cfg(feature = "std")]
++    pub(crate) fn ha_context(&mut self, title: &str, names: &str, score: f32, limit: usize) -> usize {
++        let mut cache = self.m.hints.lock().unwrap_or_else(|e| e.into_inner());
++        if let Some(h) = cache.as_ref() {
++            if (self.lang, title, names, score, limit) ==
++                (h.lang, h.title.as_str(), h.names.as_str(), h.score, h.limit) {
++                self.ctx_graph = h.graph.clone();
++                return h.used;
++            }
++        }
++        let (graph, used) = self.m.asr.ha_graph(self.lang, title, names, score, limit);
++        self.ctx_graph = graph.clone();
++        *cache = Some(Hints { lang: self.lang, title: String::from(title),
++            names: String::from(names), score, limit, graph, used });
++        used
++    }
++
+     /// Mark end-of-audio: pads any trailing partial 40 ms frame with zeros and allows remaining pieces to flush.
+     pub fn finish(&mut self) {
+         if self.audio_eof {
+diff --git a/src/lib.rs b/src/lib.rs
+index 1928d30..4292471 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -146,6 +146,8 @@ pub struct Files<'a> {
+ 
+ /// The loaded models; read-only, so one instance can serve several sessions.
+ pub struct Models {
++    #[cfg(feature = "std")]
++    hints: std::sync::Mutex<Option<file::Hints>>,
+     asr: model::Model,
+     vad: Vad,
+     pub(crate) para: Option<tinypar::TinyPar>,
+@@ -158,6 +160,8 @@ impl Models {
+         Ok(Models {
+             asr: crate::model::Model::from_bytes(f.asr)?,
+             vad: Vad::from_onnx(f.vad)?,
++            #[cfg(feature = "std")]
++            hints: Default::default(),
+             para: None,
+             #[cfg(feature = "std")]
+             exec: None,
+@@ -172,6 +176,7 @@ impl Models {
+         Ok(Models {
+             asr: crate::model::Model::from_file(asr.as_ref())?,
+             vad: Vad::from_onnx(&vad_bytes)?,
++            hints: Default::default(),
+             para: None,
+             exec: None,
+         })
+diff --git a/src/model.rs b/src/model.rs
+index d9b2588..f93e1f0 100644
+--- a/src/model.rs
++++ b/src/model.rs
+@@ -2127,6 +2127,18 @@ impl Model {
+         crate::context::ContextGraph::from_sources(&self.pieces, ids, sources, score)
+     }
+ 
++    #[cfg(feature = "std")]
++    pub(crate) fn ha_graph(&self, lang: usize, title: &str, names: &str, score: f32, limit: usize)
++        -> (Option<crate::context::ContextGraph>, usize)
++    {
++        let Some((_, ids)) = self.joiner.out.get(lang) else { return (None, 0) };
++        // Preserve the upstream manual-title extraction and give it priority.
++        let manual = crate::context::extract_phrases(&self.pieces, ids, &[(title, 2.0)], 32);
++        let phrases: Vec<_> = manual.iter().map(String::as_str)
++            .chain(names.lines().filter(|s| s.len() <= 192).take(768)).collect();
++        crate::context::ContextGraph::ranked(&self.pieces, ids, &phrases, score, limit)
++    }
++
+     /// Build a per-language context biasing graph from explicit hotword phrases.
+     pub fn build_context_phrases(&self, lang: usize, phrases: &[&str], score: f32) -> Option<crate::context::ContextGraph> {
+         let (_, ids) = self.joiner.out.get(lang)?;

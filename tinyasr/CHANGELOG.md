@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- New permission: Home Assistant API access (admin level) for automatic context, enabled by default.
+- Read area, floor and entity names and aliases locally every two minutes. Only Assist-exposed entities are considered by default. Separate switches control each source and manual hints.
+- Prioritize manual hints. Choose 32, 64, 128 or 256 usable phrases. Cache the last graph per model and fall back to manual hints when HA is unavailable.
+
 ## 0.4.2 (TinyASR Context fork)
 
 - Added optional context phrases and adjustable strength for file decoding with beam ≥ 2.

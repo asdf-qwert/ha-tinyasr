@@ -19,7 +19,7 @@ from packs import LANGUAGES
 from recognizer import RATE, Recognizer, resolve
 
 log = logging.getLogger("tinyasr")
-VERSION = "0.4.2"
+VERSION = "0.5.0"
 MAX_BYTES = 5 * 60 * RATE * 2  # ignore anything after 5 minutes
 ATTRIBUTION = Attribution(name="TelegramMessenger/TinyASR (GPL-3.0)", url="https://huggingface.co/TelegramMessenger/TinyASR")
 LOG_TEXT = os.environ.get("LOG_TEXT") == "true"
@@ -102,12 +102,13 @@ def make_recognizer(path: Path = Path("/data/options.json")) -> Recognizer:
     threads = int(os.environ.get("THREADS", "3"))
     beam = int(os.environ.get("BEAM", "4"))
     try:
-        recognizer = Recognizer(threads, beam, options.get("context_phrases"),
-                                float(options.get("context_score", 1.3)))
+        phrases = options.get("context_phrases") if options.get("manual_context", True) else []
+        recognizer = Recognizer(threads, beam, phrases, float(options.get("context_score", 1.3)),
+                                int(options.get("context_limit", 64)))
     except (ValueError, TypeError):
         log.warning("Invalid context options. Continuing without hints. Check the phrase and score limits.")
-        return Recognizer(threads, beam)
-    if recognizer.context and recognizer.score > 0:
+        return Recognizer(threads, beam, score=0)
+    if (recognizer.context or options.get("auto_context", True)) and recognizer.score > 0:
         if beam > 1:
             log.info("Context hints enabled (score %g, beam %d)", recognizer.score, beam)
         else:
@@ -124,7 +125,19 @@ async def main() -> None:
     log.info("%d language tags, listening on %s", len(LANGUAGES), args.uri)
     tags = [t for t in os.environ.get("PRELOAD", "").split() if t != "null"]  # "null": empty list
     asyncio.get_running_loop().run_in_executor(None, preload, recognizer, tags)
-    await AsyncServer.from_uri(args.uri).run(partial(Handler, recognizer, fallback=default_language(tags)))
+    task = None
+    path = Path("/data/options.json")
+    if path.is_file() and recognizer.beam > 1 and recognizer.score > 0:
+        options = json.loads(path.read_text(encoding="utf-8"))
+        if options.get("auto_context", True):
+            from ha_context import refresh
+            task = asyncio.create_task(refresh(recognizer, options))
+    try:
+        await AsyncServer.from_uri(args.uri).run(partial(Handler, recognizer, fallback=default_language(tags)))
+    finally:
+        if task is not None:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
 
 
 if __name__ == "__main__":

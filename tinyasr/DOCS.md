@@ -18,8 +18,39 @@ Restart the app after changing an option.
 | `threads` | `3` | CPU threads used while recognizing (1–4). |
 | `beam` | `4` | How many alternatives are compared (1–8). `1` is fastest; higher can be slightly more accurate. |
 | `log_text` | `false` | Write the recognized text to the app log. Turn this on only while testing, because the log then contains what was said. |
-| `context_phrases` | `[]` | Optional short phrases shared by all clients and languages. Empty disables context. |
+| `context_phrases` | `[]` | Short manual hints shared by all clients and languages. Empty disables manual hints only. |
 | `context_score` | `1.3` | Strength from 0 to 3. Zero disables context. Requires beam ≥ 2. |
+| `auto_context` | `true` | Refresh vocabulary every two minutes. Turn off to use only manual hints. |
+| `context_limit` | `"64"` | Select 32, 64, 128 or 256 usable phrases including the manual extraction. |
+| `area_names`, `area_aliases` | `true` | Include room names and alternative forms independently. |
+| `floor_names`, `floor_aliases` | `true` | Include floor names and alternative forms independently. |
+| `entity_names`, `entity_aliases` | `true` | Include friendly names and aliases of supported entities. |
+| `exposed_only` | `true` | Restrict entities to those exposed to Assist. Areas and floors are independent. |
+| `manual_context` | `true` | Keep manual hints first. Disable to ignore the list without deleting it. |
+
+### Automatic context
+
+Version 0.5.0 uses the Supervisor token for local [Home Assistant API access](https://developers.home-assistant.io/docs/apps/communication/). This grants admin-level permissions. The app reads registry metadata, Assist exposure and friendly names. It never uses the API to change settings or control devices. Turning off automatic context stops these queries but does not revoke the permission. Keep the Wyoming port internal.
+
+No separate password, cloud account or automation is required. After model download, vocabulary refresh and recognition work over the local system. Names stay in process memory. The app logs counts without printing the list. Transcripts can include names, so keep transcript logging disabled.
+
+After an HA rename or exposure change, allow two minutes for refresh. New requests use the updated list. A failed refresh drops automatic hints and retries, starting after 15 seconds. Manual hints still work. Changes to the app options themselves require an app restart.
+
+The app ignores hidden, disabled, diagnostic and configuration entries, unsupported domains and technical labels. It prioritizes short nicknames and distinctive device terms, then balances sources to avoid filling the list with variants of one name. Czech recognition also gets a few common verb combinations for eligible devices. The first 768 ranked candidates are available to the decoder. It skips duplicates and phrases it cannot encode in 2–12 model tokens. The selected limit is a ceiling. Recognition hints never grant permission to operate an entity.
+
+### Evaluation
+
+One exploratory Czech test used 144 synthetic home commands, 40 additional synthetic examples focused on names and devices, and 24 control recordings. Beam 5, two threads, score 1.3, same manual hints and input files. Scoring ignores case and punctuation and equates numeric and spoken Czech forms of 0, 50 and 100 percent.
+
+| Mode | Main | Names and devices | Controls |
+|---|---:|---:|---:|
+| Manual only | 116/144 | 31/40 | 21/24 |
+| 32 | 116/144 | 32/40 | 21/24 |
+| 64 | 119/144 | 34/40 | 21/24 |
+| 128 | 119/144 | 34/40 | 21/24 |
+| 256 | 119/144 | 34/40 | 21/24 |
+
+64 was the smallest limit tied for best on this sample. Actual results depend on names, microphones and speakers. Compare a few of your own ordinary requests before increasing the limit.
 
 ### Try context hints
 

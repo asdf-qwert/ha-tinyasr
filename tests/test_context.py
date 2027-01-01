@@ -64,3 +64,14 @@ class ContextTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.run_job(Recognizer(2, 5, ["abc"]), lib)
         lib.tinyasr_file_free.assert_called_once_with(1)
+
+    def test_automatic_limits_and_manual_priority(self):
+        for limit in (32, 64, 128, 256):
+            r = Recognizer(2, 5, ["manual"], 1.3, limit)
+            r.automatic = {"cs": b"desk\nhall"}
+            lib = Mock()
+            lib.tinyasr_file_ha_context.return_value = 3
+            self.run_job(r, lib)
+            lib.tinyasr_file_ha_context.assert_called_once_with(1, b"manual.", b"desk\nhall", 1.3, limit)
+        with self.assertRaises(ValueError):
+            Recognizer(2, 5, limit=1024)

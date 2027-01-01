@@ -13,7 +13,37 @@ configuration:
     description: Write what was said to the app log. Useful while testing.
   context_phrases:
     name: Context phrases
-    description: Optional short hints, one per item. Leave empty to disable. Up to 32 entries and 2048 UTF-8 bytes combined with separators. Restart the app after changes.
+    description: Optional short hints, one per item. Leave empty to disable manual hints. Up to 32 entries and 2048 UTF-8 bytes combined with separators. Restart the app after changes.
   context_score:
     name: Context strength
     description: "0 disables hints. Try 1.3 with beam width 2 or higher. Higher values can introduce unwanted words."
+  auto_context:
+    name: Automatic context
+    description: "Refresh local names from Home Assistant every two minutes. Disable to use only manual hints."
+  context_limit:
+    name: Phrase limit
+    description: "Maximum usable phrases including extracted manual hints. Try 64 first."
+  area_names:
+    name: Area names
+    description: "Include the names of areas."
+  area_aliases:
+    name: Area aliases
+    description: "Include alternative area names and nicknames."
+  floor_names:
+    name: Floor names
+    description: "Include floor names."
+  floor_aliases:
+    name: Floor aliases
+    description: "Include alternative floor names."
+  entity_names:
+    name: Entity names
+    description: "Include friendly names of supported entities."
+  entity_aliases:
+    name: Entity aliases
+    description: "Include alternative names of supported entities."
+  exposed_only:
+    name: Only entities exposed to Assist
+    description: "Recommended. Switching this off includes other supported entities but never grants voice control."
+  manual_context:
+    name: Keep manual phrases
+    description: "Give manually entered phrases priority. Switching this off preserves the list."
